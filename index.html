@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Trip Kanakku</title>
+<title>Trip Kanakkukal</title>
 <style>
   /* 1. Page muzhuvan */
   body {
@@ -81,6 +81,11 @@
   .icons button.on b { background: #ff4d67; box-shadow: 0 0 18px #ff4d67; transform: translateY(-4px); }
   .icons span { display: block; color: #ff8a9b; font-size: 12px; margin-top: 3px; }
 
+  /* 7. Add button, list */
+  .add { width: 100%; padding: 12px; margin-top: 10px; border-radius: 12px; background: #ff4d67; font-weight: bold; }
+  .add.minus { background: #3a1a21; }
+  .line button { color: #ff8a9b; margin-left: 8px; }
+
   .hide { display: none; }
   .big { font-size: 30px; font-weight: bold; }
   .line { display: flex; justify-content: space-between; padding: 6px 0; }
@@ -113,16 +118,19 @@
     <button id="otherBtn" onclick="openBox('other')"><b>🎒</b>Other<span id="otherShow">₹0</span></button>
   </div>
 
-  <div id="foodBox" class="hide"><label>Food chelav</label><input type="number" id="food"></div>
-  <div id="waterBox" class="hide"><label>Water chelav</label><input type="number" id="water"></div>
-  <div id="stayBox" class="hide">
-    <label>Oru room, oru rathri (₹)</label><input type="number" id="roomPrice">
-    <div class="row">
+  <div id="addBox" class="hide">
+    <label>Enthinu?</label><input type="text" id="note" placeholder="eg: Lunch">
+    <label id="amountLabel">Ethra rupa?</label><input type="number" id="amount">
+    <div id="stayBox" class="row hide">
       <div><label>Ethra room?</label><input type="number" id="rooms" value="1"></div>
       <div><label>Ethra rathri?</label><input type="number" id="nights" value="1"></div>
     </div>
+    <div class="row">
+      <button class="add" onclick="addItem(1)">+ Add</button>
+      <button class="add minus" onclick="addItem(-1)">− Minus</button>
+    </div>
   </div>
-  <div id="otherBox" class="hide"><label>Other chelav</label><input type="number" id="other"></div>
+  <div id="list"></div>
 </div>
 
 <div class="card">
@@ -154,6 +162,10 @@
 
   <div id="ticketBox" class="hide">
     <label>Oralude ticket, one side (₹)</label><input type="number" id="ticket">
+    <div class="row">
+      <button class="add" onclick="addTicket(1)">+ Add</button>
+      <button class="add minus" onclick="addTicket(-1)">− Minus</button>
+    </div>
   </div>
 
   <div class="row tabs" id="tripTabs">
@@ -167,17 +179,25 @@
   <div class="big" id="travel">₹0</div>
   <div id="detail"></div>
 </div>
+
 <script>
   // user thiranjeduthath ivide ormichu vekkunnu
   let persons = 2;
   const chosen = { modeTabs: "own", fuelTabs: "Petrol", tripTabs: 2 };
+
+  // add cheytha chelavukal ellam ee list-il
+  const items = [];
+  let current = "food";
+  const icons = { food: "🍛", water: "💧", stay: "🛏️", other: "🎒", bus: "🚌", train: "🚆" };
+
+  const boxes = ["food", "water", "stay", "other"];
 
   // id koduth element edukkan
   function el(id) { return document.getElementById(id); }
   // box-ile number edukkan
   function num(id) { return Number(el(id).value); }
   // number-ine ₹17,500 pole aakkan
-  function rs(n) { return "₹" + Math.round(n).toLocaleString("en-IN"); }
+  function rs(n) { return (n < 0 ? "− " : "") + "₹" + Math.abs(Math.round(n)).toLocaleString("en-IN"); }
   function hide(id, yes) { el(id).classList.toggle("hide", yes); }
 
   function changePeople(step) {
@@ -196,11 +216,78 @@
 
   // click cheytha icon-inte box thurakkum
   function openBox(name) {
-    for (const n of ["food", "water", "stay", "other"]) {
-      hide(n + "Box", n !== name);
+    current = name;
+    for (const n of boxes) {
       el(n + "Btn").classList.toggle("on", n === name);
     }
-    el(name + "Box").querySelector("input").focus();
+    hide("addBox", false);
+    hide("stayBox", name !== "stay");
+    el("amountLabel").textContent = name === "stay" ? "Oru room, oru rathri (₹)" : "Ethra rupa?";
+    el("amount").focus();
+  }
+
+  // sign = 1 aanenkil koottum, -1 aanenkil kurakkum
+  function addItem(sign) {
+    let amount = num("amount");
+    if (current === "stay") amount = amount * num("rooms") * num("nights");
+    save(current, el("note").value || current, amount, sign);
+    el("note").value = "";
+    el("amount").value = "";
+  }
+
+  function addTicket(sign) {
+    const times = chosen.tripTabs;
+    const amount = num("ticket") * times * persons;
+    const note = chosen.modeTabs + " (" + persons + " per × " + times + ")";
+    save(chosen.modeTabs, note, amount, sign);
+    el("ticket").value = "";
+    calculate();
+  }
+
+  function save(type, note, amount, sign) {
+    if (amount <= 0) return;
+    if (sign === -1 && amount > sum(type)) {
+      alert("Ullathinekkal kooduthal minus cheyyan pattilla");
+      return;
+    }
+    items.push({ type: type, note: note, amount: amount * sign });
+    calculate();
+  }
+
+  function removeItem(index) {
+    items.splice(index, 1);
+    calculate();
+  }
+
+  // oru type-ile ellam koottum
+  function sum(type) {
+    let t = 0;
+    for (const item of items) {
+      if (item.type === type) t += item.amount;
+    }
+    return t;
+  }
+
+  function showList() {
+    el("list").innerHTML = "";
+    items.forEach(function (item, index) {
+      const row = document.createElement("div");
+      row.className = "line";
+
+      const text = document.createElement("span");
+      text.textContent = icons[item.type] + " " + item.note;
+
+      const right = document.createElement("span");
+      right.textContent = rs(item.amount);
+
+      const del = document.createElement("button");
+      del.textContent = "✕";
+      del.onclick = function () { removeItem(index); };
+
+      right.appendChild(del);
+      row.append(text, right);
+      el("list").appendChild(row);
+    });
   }
 
   function calculate() {
@@ -228,14 +315,14 @@
       }
       el("travelLabel").textContent = "Fuel chelav";
     } else {
-      const one = num("ticket") * times;
-      travel = one * persons;
-      detail = "Oralkk " + rs(one) + " × " + persons + " per";
+      travel = sum("bus") + sum("train");
+      detail = "Add cheytha ella ticket-um";
       el("travelLabel").textContent = "Ticket chelav";
     }
 
-    const stay = num("roomPrice") * num("rooms") * num("nights");
-    const total = travel + rent + stay + num("food") + num("water") + num("other");
+    // car aanenkil munp add cheytha ticket-um koottanam
+    const tickets = isCar ? sum("bus") + sum("train") : 0;
+    const total = travel + rent + tickets + sum("food") + sum("water") + sum("stay") + sum("other");
     const balance = num("given") * persons - total;
 
     el("persons").textContent = persons;
@@ -243,10 +330,10 @@
     el("each").textContent = rs(total / persons);
     el("travel").textContent = rs(travel);
     el("detail").textContent = detail;
-    el("foodShow").textContent = rs(num("food"));
-    el("waterShow").textContent = rs(num("water"));
-    el("stayShow").textContent = rs(stay);
-    el("otherShow").textContent = rs(num("other"));
+    for (const n of boxes) {
+      el(n + "Show").textContent = rs(sum(n));
+    }
+    showList();
     el("balanceText").textContent = balance < 0 ? "❗ Kuravu" : "✅ Bakki";
     el("balance").textContent = rs(Math.abs(balance));
   }
