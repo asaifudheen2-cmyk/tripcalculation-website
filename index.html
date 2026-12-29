@@ -85,7 +85,7 @@
   .add { width: 100%; padding: 12px; margin-top: 10px; border-radius: 12px; background: #ff4d67; font-weight: bold; }
   .add.minus { background: #3a1a21; }
   .line button { color: #ff8a9b; margin-left: 8px; }
-
+#copied { text-align:center; margin-top: 10px; color:#ff8a9b; }
   .hide { display: none; }
   .big { font-size: 30px; font-weight: bold; }
   .line { display: flex; justify-content: space-between; padding: 6px 0; }
@@ -175,6 +175,12 @@
 </div>
 
 <div class="card">
+  <div class="row">
+    <button class="add" onclick="copysummary()">📋copy</button>
+    <button class="add" onclick="sharewhatsapp()">📤copy</button>
+  </div>
+  <div id="copied" class="hide">✅copy ayii bro</div>
+  </div>
   <label id="travelLabel">Fuel chelav</label>
   <div class="big" id="travel">₹0</div>
   <div id="detail"></div>
@@ -337,6 +343,37 @@
     el("balanceText").textContent = balance < 0 ? "❗ Kuravu" : "✅ Bakki";
     el("balance").textContent = rs(Math.abs(balance));
   }
+  function makeSummary() {
+  const total = el("total").textContent;
+  let text = "🧳 *Trip Kanakku*\n\n";
+  text += "💰 Aake chelav: " + total + "\n";
+  text += "👥 " + persons + " per · Oralkk: " + el("each").textContent + "\n";
+  text += "🚗 Yathra: " + el("travel").textContent + " (" + el("detail").textContent + ")\n\n";
+
+  for (const n of boxes) {
+    text += icons[n] + " " + n + ": " + el(n + "Show").textContent + "\n";
+  }
+
+  if (items.length > 0) text += "\n📝 Vivaram:\n";
+  for (const item of items) {
+    text += "• " + icons[item.type] + " " + item.note + " – " + rs(item.amount) + "\n";
+  }
+
+  text += "\n" + el("balanceText").textContent + ": " + el("balance").textContent;
+  return text;
+}
+
+function shareWhatsApp() {
+  const link = "https://wa.me/?text=" + encodeURIComponent(makeSummary());
+  window.open(link, "_blank");
+}
+
+function copySummary() {
+  navigator.clipboard.writeText(makeSummary()).then(function () {
+    hide("copied", false);
+    setTimeout(function () { hide("copied", true); }, 2000);
+  });
+}
 
   document.addEventListener("input", calculate);
   calculate();
